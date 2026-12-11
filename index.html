@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#15110d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Dịu mắt">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Dịu mắt – Luyện não</title>
 <meta name="claude:search" content="Ứng dụng điện thoại giúp dịu mắt và luyện trí nhớ. Người dùng kéo thanh trượt để làm tối và làm ấm màn hình, tập các bài nghỉ mắt có đồng hồ, và chơi năm trò luyện não: nhớ dãy số, tính nhẩm, màu hay chữ, lật thẻ ghép cặp, bảng số tìm nhanh. Mục Bỏ lướt có bản cam kết hạn chế lướt video và lịch theo dõi 21 ngày. Giao diện tối màu hổ phách như ánh đèn ngủ, chạy không cần mạng.">
 <style>
@@ -268,8 +275,14 @@ window.addEventListener('error', function (e) {
     <p class="nho">App chỉ hỗ trợ thói quen, không thay cho việc khám mắt. Nếu mắt mỏi kéo dài, nhìn mờ, đau nhức hay chảy nước mắt nhiều, chị nên đi khám bác sĩ chuyên khoa mắt.</p>
   </div>
   <div class="the">
-    <h3>Đưa app ra màn hình chính điện thoại</h3>
-    <p>Mở app bằng Chrome (Android) hoặc Safari (iPhone), bấm nút <b>⋮</b> hoặc nút <b>Chia sẻ</b> → <b>Thêm vào màn hình chính</b>. Lần sau chạm biểu tượng là mở.</p>
+    <h3>Cài app lên điện thoại, dùng cả khi mất mạng</h3>
+    <p id="tt-offline" class="duong">Đang kiểm tra chế độ không cần mạng…</p>
+    <ol>
+      <li>Mở app bằng <b>Safari</b> (iPhone) hoặc <b>Chrome</b> (Android) khi <b>đang có mạng</b>, chờ dòng chữ trên báo “đã sẵn sàng”.</li>
+      <li>Bấm nút <b>Chia sẻ</b> (iPhone) hoặc <b>⋮</b> (Android) → <b>Thêm vào màn hình chính</b>.</li>
+      <li>Từ đó chạm biểu tượng là mở, kể cả khi tắt mạng.</li>
+    </ol>
+    <p class="nho">Trên iPhone, app ở màn hình chính có bộ nhớ riêng: cam kết, lịch theo dõi đã nhập trong Safari không tự sang. Chị nên cài app trước rồi mới điền cam kết.</p>
   </div>
 </section>
 </main>
@@ -806,6 +819,16 @@ function kiemDem() {
 $('#dem-cat').addEventListener('click', () => $('#nhac-dem').classList.remove('hien'));
 setInterval(kiemDem, 30000);
 window.__thu = { trongGioDem, thongKe: () => ck && thongKe() }; // chỉ để chạy thử tự động
+
+/* ---------- CHẠY KHÔNG CẦN MẠNG (bộ lưu offline sw.js) ---------- */
+function baoOffline(chu) { const e = $('#tt-offline'); if (e) e.textContent = chu; }
+try {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)
+      .then(() => baoOffline('Chế độ không cần mạng: đã sẵn sàng trên máy này ✓'))
+      .catch(() => baoOffline('Chế độ không cần mạng: chưa bật được ở trang này. Chị mở app bằng link GitHub nhé.'));
+  } else baoOffline('Chế độ không cần mạng: trang này chưa hỗ trợ. Chị mở app bằng link GitHub nhé.');
+} catch (e) { baoOffline('Chế độ không cần mạng: chưa bật được ở trang này. Chị mở app bằng link GitHub nhé.'); }
 
 apDung();
 veDanhSach();
