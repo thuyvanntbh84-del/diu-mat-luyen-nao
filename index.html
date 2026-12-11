@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#15110d">
+<title>Dịu mắt – Luyện não</title>
+<meta name="claude:search" content="Ứng dụng điện thoại giúp dịu mắt và luyện trí nhớ. Người dùng kéo thanh trượt để làm tối và làm ấm màn hình, tập các bài nghỉ mắt có đồng hồ, và chơi năm trò luyện não: nhớ dãy số, tính nhẩm, màu hay chữ, lật thẻ ghép cặp, bảng số tìm nhanh. Mục Bỏ lướt có bản cam kết hạn chế lướt video và lịch theo dõi 21 ngày. Giao diện tối màu hổ phách như ánh đèn ngủ, chạy không cần mạng.">
+<style>
+/* VOICE: êm, chậm, ít chữ — như một người nhắc chị nghỉ ngơi.
+   IDEA: ngọn đèn ngủ vặn nhỏ: mọi thứ hiện trên nền nâu đen, ánh hổ phách.
+   PICTURE: quầng đèn tròn phát sáng theo đúng độ tối/độ ấm chị chọn; trò chơi chính là hình.
+   COLOUR and TYPE: nền #15110d, chữ kem #e9dcc6 (không trắng tinh), hổ phách #e3a24f, xanh rêu cho "đúng"; chữ hệ thống, số to.
+   LAYOUT: một cột cho điện thoại, thanh chuyển mục cố định ở đáy, nút to ≥ 48px. */
+:root{color-scheme:dark;--bg:#15110d;--panel:#211a14;--panel2:#2a2119;--line:#3b2f23;--ink:#e9dcc6;--mute:#a8977e;--amber:#e3a24f;--sage:#8fbf8a;--rose:#e07b6c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{font-size:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.55 "Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:clip;padding-bottom:84px;min-height:100vh}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:10px 16px;background:var(--panel2);color:var(--ink);font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.chinh{background:var(--amber);color:#24170a}
+.vien{background:transparent;border:1.5px solid var(--line)}
+header{display:flex;align-items:center;gap:10px;padding:14px max(4vw,14px) 6px;max-width:720px;margin:auto}
+header h1{font-size:1.25rem;margin:0;flex:1;letter-spacing:.2px;font-weight:700}
+header h1 span{color:var(--amber)}
+#nut-tieng{min-height:44px;padding:6px 12px;font-size:.9rem}
+main{max-width:720px;margin:auto;padding:4px max(4vw,14px) 20px}
+.muc{display:none}.muc.hien{display:block}
+h2{font-size:1.6rem;line-height:1.15;margin:12px 0 6px;text-wrap:balance}
+h3{font-size:1.1rem;margin:0 0 4px}
+p{margin:6px 0}
+.nho{color:var(--mute);font-size:.88rem}
+.the{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+/* quầng đèn */
+.den{display:grid;place-items:center;height:190px;margin:6px 0 2px}
+.den svg{width:190px;height:190px}
+.truot{margin:14px 0}
+.truot label{display:flex;justify-content:space-between;font-weight:600}
+.truot output{color:var(--amber);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;accent-color:var(--amber);margin:2px 0}
+.hang{display:flex;flex-wrap:wrap;gap:8px}
+.hang>button{flex:1 1 140px}
+.chon{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chon button{flex:1 1 70px;min-height:44px;padding:6px}
+.chon button[aria-pressed=true]{background:var(--amber);color:#24170a}
+/* lớp phủ dịu mắt */
+/* Lớp phủ MẶC ĐỊNH TRONG SUỐT (opacity 0): nếu script chưa chạy hay bị lỗi thì app vẫn hiện,
+   không bao giờ thành màn đen. Không dùng mix-blend-mode vì Safari/iPhone hay vẽ lỗi trong khung nhúng. */
+#lop-am,#lop-toi{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:999;opacity:0}
+#lop-am{background:#ff8a1e}
+#lop-toi{background:#000}
+#bao-loi{display:none;position:fixed;left:8px;right:8px;top:8px;z-index:1000;background:#5a2a22;color:#ffe4de;border-radius:12px;padding:10px 12px;font-size:.85rem}
+/* thanh đáy */
+nav{position:fixed;left:0;right:0;bottom:0;background:#100c09;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));z-index:50;padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none;border-radius:0;min-height:64px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.72rem;line-height:1.2;color:var(--mute);font-weight:600}
+nav button svg{width:22px;height:22px}
+/* cam kết + lịch 21 ngày */
+.truong{margin:12px 0}.truong>label{display:block;font-weight:600;margin-bottom:4px}
+.truong input,.truong textarea{width:100%;font-size:16px;background:#15110d;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-height:46px;color:var(--ink);font-family:inherit}
+.truong textarea{resize:vertical}
+.dv{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.dv input{width:auto;flex:1 1 100px}
+.ck-giay{background:#241c14;border:1px solid #5a4630;border-radius:18px;padding:18px;margin:12px 0;line-height:1.7}
+.ck-giay ul{margin:6px 0}
+.ly-do{font-style:italic;color:#f0d9b2}
+.thong-ke{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center;margin:10px 0;font-size:.85rem;color:var(--mute)}
+.thong-ke b{display:block;font-size:1.9rem;color:var(--amber);font-variant-numeric:tabular-nums;line-height:1.2}
+.lich{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:8px}
+.lich button{min-height:54px;padding:4px 0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1rem;border-radius:10px;background:var(--panel2);border:2px solid transparent;font-variant-numeric:tabular-nums}
+.lich button small{font-size:.62rem;color:var(--mute);font-weight:500}
+.lich .giu{background:#2f4a2c;color:#e6f5e2}.lich .truot{background:#5a2a22;color:#ffe4de}
+.lich .nay{border-color:var(--amber)}
+.lich button:disabled{opacity:.35;cursor:default}
+.chu-giai{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--mute);margin-top:8px}
+.chu-giai i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+nav button[aria-current=page]{color:var(--amber)}
+/* danh sách trò chơi */
+.ds-tro{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.ds-tro button{text-align:left;display:grid;grid-template-columns:52px 1fr;gap:12px;align-items:center;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:18px}
+.ds-tro svg{width:52px;height:52px}
+.ds-tro b{display:block;font-size:1.05rem}
+.ds-tro span{font-weight:400;color:var(--mute);font-size:.88rem}
+.ds-tro i{font-style:normal;color:var(--amber);font-size:.82rem;font-weight:600}
+/* khung chơi */
+.thanh{display:flex;gap:10px;align-items:center;margin:4px 0 10px}
+.thanh .so{flex:1;display:flex;gap:16px;justify-content:flex-end;font-variant-numeric:tabular-nums;font-weight:700}
+.thanh .so small{display:block;color:var(--mute);font-weight:500;font-size:.72rem}
+.san{min-height:360px}
+.so-to{font-size:clamp(4rem,22vw,7rem);text-align:center;font-weight:800;color:var(--amber);height:1.3em;line-height:1.3em;font-variant-numeric:tabular-nums}
+.goi-y{text-align:center;color:var(--mute)}
+.o-nhap{font-size:2rem;letter-spacing:.3em;text-align:center;min-height:1.6em;font-weight:800;font-variant-numeric:tabular-nums;border-bottom:2px solid var(--line);margin:10px 0 14px;overflow-wrap:anywhere}
+.phim{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:360px;margin:auto}
+.phim button{min-height:60px;font-size:1.5rem}
+.cau{font-size:clamp(2.4rem,13vw,4rem);text-align:center;font-weight:800;margin:18px 0;font-variant-numeric:tabular-nums}
+.luoi4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:420px;margin:auto}
+.luoi4 button{min-height:72px;font-size:1.6rem}
+.dung-roi{background:#2f4a2c!important;color:#e6f5e2!important}
+.sai-roi{background:#5a2a22!important;color:#ffe4de!important}
+.phan-hoi{text-align:center;min-height:1.6em;margin-top:12px;font-weight:600}
+.chu-mau{font-size:clamp(2.6rem,14vw,4.4rem);text-align:center;font-weight:900;margin:22px 0;letter-spacing:.04em}
+.mau-o{display:inline-block;width:18px;height:18px;border-radius:50%;vertical-align:-3px;margin-right:8px}
+.bai{display:grid;gap:8px;margin:auto}
+.bai button{aspect-ratio:1;padding:0;min-height:0;display:grid;place-items:center;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+.bai button svg{width:62%;height:62%}
+.bai .up{background:#2a2119}
+.bai .mo{background:#33281d}
+.bai .xong{opacity:.35}
+.bang{display:grid;gap:6px;max-width:440px;margin:auto}
+.bang button{aspect-ratio:1;min-height:0;padding:0;font-size:clamp(1.1rem,6vw,1.7rem);font-variant-numeric:tabular-nums;border-radius:10px}
+.bang .da{background:#1c1712;color:#5d4f40}
+.ket{text-align:center;padding:18px 0}
+.ket .lon{font-size:clamp(3.4rem,18vw,5.5rem);font-weight:800;color:var(--amber);line-height:1}
+.ket .hang{justify-content:center;margin-top:18px}
+/* nghỉ mắt */
+.san-nghi{display:grid;place-items:center;min-height:300px;background:#0e0b08;border-radius:18px;border:1px solid var(--line);position:relative;overflow:hidden;margin:10px 0}
+.vong-tg{font-size:3.2rem;font-weight:800;color:var(--amber);font-variant-numeric:tabular-nums}
+#cham{position:absolute;width:26px;height:26px;border-radius:50%;background:var(--amber);box-shadow:0 0 18px 4px rgba(227,162,79,.45);left:50%;top:50%;margin:-13px 0 0 -13px}
+.tho{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#e3a24f55,#e3a24f11 70%);border:2px solid #e3a24f88;transition:transform 2s ease-in-out}
+#nhac,.nhac-hop{position:fixed;left:12px;right:12px;bottom:80px;max-width:560px;margin:auto;background:#2c2218;border:1.5px solid var(--amber);border-radius:18px;padding:14px;z-index:60;display:none;box-shadow:0 10px 30px #000a}
+#nhac.hien,.nhac-hop.hien{display:block}
+ol,ul{padding-left:1.3em}li{margin:4px 0}
+.duong{color:var(--amber);font-weight:600}
+@media (prefers-reduced-motion:reduce){.tho{transition:none}}
+</style>
+</head>
+<body>
+<div id="bao-loi" role="alert"></div>
+<script>
+/* Nếu có lỗi chạy trên máy nào đó: hiện ngay dòng báo lỗi để chị chụp màn hình gửi lại */
+window.addEventListener('error', function (e) {
+  var b = document.getElementById('bao-loi');
+  if (b) { b.style.display = 'block'; b.textContent = 'App gặp lỗi trên máy này — chị chụp màn hình gửi em nhé: ' + (e.message || 'không rõ') + ' (dòng ' + (e.lineno || '?') + ')'; }
+});
+</script>
+<div id="lop-am"></div><div id="lop-toi"></div>
+
+<header>
+  <h1>Dịu mắt <span>·</span> Luyện não</h1>
+  <button id="nut-tieng" class="vien" aria-pressed="true">Âm thanh: bật</button>
+</header>
+
+<main>
+<!-- ===== MỤC 1: DỊU MẮT ===== -->
+<section class="muc hien" id="muc-diu">
+  <div class="den" aria-hidden="true">
+    <svg viewBox="0 0 200 200"><defs><radialGradient id="qd"><stop offset="0" id="qd0" stop-color="#ffd9a0"/><stop offset=".45" id="qd1" stop-color="#e3a24f" stop-opacity=".55"/><stop offset="1" stop-color="#e3a24f" stop-opacity="0"/></radialGradient></defs>
+      <circle cx="100" cy="100" r="98" fill="url(#qd)" id="quang"/><circle cx="100" cy="100" r="34" fill="#fff1d6" id="tim-den"/></svg>
+  </div>
+  <h2>Làm dịu ánh sáng</h2>
+  <p class="nho">Kéo hai thanh dưới đây cho tới khi mắt thấy dễ chịu. Cài đặt được nhớ trên máy.</p>
+
+  <div class="the">
+    <div class="truot"><label for="r-toi">Độ tối <output id="o-toi"></output></label>
+      <input type="range" id="r-toi" min="0" max="70" step="1"></div>
+    <div class="truot"><label for="r-am">Độ ấm (giảm ánh xanh) <output id="o-am"></output></label>
+      <input type="range" id="r-am" min="0" max="100" step="1"></div>
+    <div class="truot"><label for="r-chu">Cỡ chữ <output id="o-chu"></output></label>
+      <input type="range" id="r-chu" min="90" max="140" step="5"></div>
+    <p class="nho" style="margin-top:10px">Chọn nhanh:</p>
+    <div class="hang">
+      <button data-mau="0,15">Ban ngày</button>
+      <button data-mau="25,45">Buổi tối</button>
+      <button data-mau="45,75">Trước khi ngủ</button>
+    </div>
+  </div>
+
+  <div class="the">
+    <h3>Nhắc nghỉ mắt</h3>
+    <p class="nho">Khi app đang mở, cứ đủ số phút này em sẽ nhắc chị nghỉ mắt một chút.</p>
+    <div class="chon" id="chon-nhac">
+      <button data-p="15">15 phút</button><button data-p="20">20 phút</button><button data-p="30">30 phút</button><button data-p="0">Tắt</button>
+    </div>
+  </div>
+
+  <div class="hang"><button class="vien" id="nut-toan">Toàn màn hình</button></div>
+  <p class="nho" style="margin-top:12px"><b>Lưu ý thật:</b> một trang web chỉ làm dịu được <b>chính nó</b>. Muốn cả điện thoại dịu đi (khi đọc tin, xem mạng xã hội…), chị bật chế độ bảo vệ mắt có sẵn của máy — cách bật ở mục <b>Hướng dẫn</b>.</p>
+</section>
+
+<!-- ===== MỤC 2: LUYỆN NÃO ===== -->
+<section class="muc" id="muc-nao">
+  <div id="ds-nao">
+    <h2>Luyện não mỗi ngày</h2>
+    <p class="nho">Mỗi trò chỉ 1–3 phút. Chơi đều đặn mỗi ngày vài trò để giữ đầu óc tập trung, nhanh nhạy.</p>
+    <div class="ds-tro" id="ds-tro"></div>
+  </div>
+  <div id="khung-choi" hidden>
+    <div class="thanh">
+      <button class="vien" id="nut-ve">‹ Trở về</button>
+      <div class="so"><div><small>Thời gian</small><span id="tg">–</span></div><div><small>Điểm</small><span id="diem">0</span></div></div>
+    </div>
+    <h2 id="ten-tro" style="margin-top:0"></h2>
+    <div class="san" id="san"></div>
+  </div>
+</section>
+
+<!-- ===== MỤC BỎ LƯỚT: CAM KẾT + LỊCH 21 NGÀY ===== -->
+<section class="muc" id="muc-bo">
+  <div id="bo-chua">
+    <h2>Cam kết bỏ lướt video</h2>
+    <p class="nho">Tự đặt luật cho mình rồi theo dõi 21 ngày. Viết ra thì dễ giữ hơn. Mọi thứ chỉ lưu trên máy này.</p>
+    <form id="f-ck" class="the" autocomplete="off">
+      <div class="truong"><label for="ck-ten">Tên của tôi</label><input id="ck-ten" maxlength="40" placeholder="Ví dụ: Vân"></div>
+      <div class="truong"><label for="ck-phut">Mỗi ngày lướt video ngắn tối đa</label>
+        <div class="dv"><input id="ck-phut" type="number" min="0" max="240" step="5" value="30" inputmode="numeric"><span>phút</span></div></div>
+      <div class="truong"><label for="ck-tu">Cất điện thoại ban đêm</label>
+        <div class="dv"><span>từ</span><input type="time" id="ck-tu" value="22:00"><span>đến</span><input type="time" id="ck-den" value="06:00" aria-label="đến giờ"></div></div>
+      <div class="truong"><label for="ck-lydo">Vì sao tôi muốn bỏ lướt</label><textarea id="ck-lydo" rows="3" maxlength="300" placeholder="Ví dụ: để ngủ đủ giấc, có thêm thời gian cho gia đình"></textarea></div>
+      <div class="truong"><label for="ck-thay">Khi thèm lướt, tôi sẽ làm việc này thay thế</label><input id="ck-thay" maxlength="80" placeholder="Ví dụ: chơi một trò luyện não, đọc hai trang sách"></div>
+      <div class="truong"><label for="ck-giu">Người giữ mật mã khóa máy giúp tôi</label><input id="ck-giu" maxlength="40" placeholder="Ví dụ: chồng, con gái"></div>
+      <div class="hang"><button class="chinh" type="submit" id="ck-ky">Ký cam kết, bắt đầu 21 ngày</button><button class="vien" type="button" id="ck-huy" hidden>Thôi, không sửa</button></div>
+    </form>
+  </div>
+  <div id="bo-co" hidden></div>
+</section>
+
+<!-- ===== MỤC 3: NGHỈ MẮT ===== -->
+<section class="muc" id="muc-nghi">
+  <h2>Nghỉ mắt vài phút</h2>
+  <p class="nho">Chọn một bài, làm theo chữ trên màn hình. Mỗi bài dưới 1 phút.</p>
+  <div class="san-nghi" id="san-nghi"><p class="goi-y" id="loi-nghi">Bấm một bài bên dưới để bắt đầu.</p></div>
+  <div class="hang" id="ds-nghi">
+    <button data-b="xa">Nhìn xa 20 giây</button>
+    <button data-b="chop">Chớp mắt chậm</button>
+    <button data-b="theo">Đưa mắt theo chấm</button>
+    <button data-b="ap">Áp ấm lòng bàn tay</button>
+  </div>
+  <div class="hang" style="margin-top:8px"><button class="vien" id="nut-dung-nghi">Dừng bài</button></div>
+</section>
+
+<!-- ===== MỤC 4: HƯỚNG DẪN ===== -->
+<section class="muc" id="muc-hd">
+  <h2>Bật chế độ bảo vệ mắt cho cả điện thoại</h2>
+  <p class="nho">Tên mục có thể khác đôi chút tùy đời máy. Nếu không thấy, chị gõ chữ <b>“mắt”</b> hoặc <b>“ban đêm”</b> vào ô tìm kiếm trong phần Cài đặt.</p>
+  <div class="the">
+    <h3>iPhone</h3>
+    <ol>
+      <li><span class="duong">Cài đặt → Màn hình &amp; Độ sáng → Night Shift</span>: bật, kéo về phía “Ấm hơn”.</li>
+      <li>Giảm chói thêm: <span class="duong">Cài đặt → Trợ năng → Màn hình &amp; Cỡ chữ → Giảm điểm trắng</span>.</li>
+      <li>Bật <span class="duong">Chế độ tối</span> trong Màn hình &amp; Độ sáng.</li>
+    </ol>
+  </div>
+  <div class="the">
+    <h3>Điện thoại Android</h3>
+    <ul>
+      <li><b>Samsung:</b> <span class="duong">Cài đặt → Màn hình → Chế độ bảo vệ mắt</span>.</li>
+      <li><b>Xiaomi / Redmi:</b> <span class="duong">Cài đặt → Màn hình → Chế độ đọc</span>.</li>
+      <li><b>OPPO / Realme:</b> <span class="duong">Cài đặt → Màn hình &amp; độ sáng → Bảo vệ mắt</span>.</li>
+      <li><b>Máy khác:</b> kéo thanh thông báo từ trên xuống, tìm nút <b>Ánh sáng ban đêm</b> hoặc <b>Bảo vệ mắt</b>.</li>
+      <li>Bật thêm <span class="duong">Chế độ tối</span> trong mục Màn hình.</li>
+    </ul>
+  </div>
+  <div class="the">
+    <h3>Cho máy tự khóa TikTok, Facebook khi hết giờ</h3>
+    <p class="nho">App này không khóa được app khác — nhưng điện thoại thì làm được. Mẹo quan trọng nhất: <b>nhờ người thân đặt mật mã</b>, mình không biết mật mã thì mới không tự mở ra.</p>
+    <ul>
+      <li><b>iPhone:</b> <span class="duong">Cài đặt → Thời gian sử dụng</span> → <i>Giới hạn ứng dụng</i> (đặt số phút mỗi ngày) và <i>Thời gian ngừng sử dụng</i> (khóa ban đêm) → <i>Khóa cài đặt Thời gian sử dụng</i> bằng mật mã.</li>
+      <li><b>Android:</b> <span class="duong">Cài đặt → Sức khỏe kỹ thuật số</span> → hẹn giờ cho từng ứng dụng; bật <i>Chế độ giờ đi ngủ</i>.</li>
+      <li><b>Máy của con:</b> phụ huynh dùng <b>Google Family Link</b> (Android) hoặc <b>Chia sẻ trong gia đình</b> (iPhone) để đặt giờ — con không tự tắt được.</li>
+    </ul>
+  </div>
+  <div class="the">
+    <h3>Thói quen nhỏ cho đôi mắt</h3>
+    <ul>
+      <li>Cứ khoảng 20 phút nhìn màn hình, nhìn ra xa chừng 20 giây (app sẽ nhắc nếu chị bật).</li>
+      <li>Để điện thoại cách mắt khoảng một gang tay rưỡi trở lên; không dùng máy trong phòng tối om.</li>
+      <li>Hạn chế dùng điện thoại khoảng một giờ trước khi ngủ.</li>
+    </ul>
+    <p class="nho">App chỉ hỗ trợ thói quen, không thay cho việc khám mắt. Nếu mắt mỏi kéo dài, nhìn mờ, đau nhức hay chảy nước mắt nhiều, chị nên đi khám bác sĩ chuyên khoa mắt.</p>
+  </div>
+  <div class="the">
+    <h3>Đưa app ra màn hình chính điện thoại</h3>
+    <p>Mở app bằng Chrome (Android) hoặc Safari (iPhone), bấm nút <b>⋮</b> hoặc nút <b>Chia sẻ</b> → <b>Thêm vào màn hình chính</b>. Lần sau chạm biểu tượng là mở.</p>
+  </div>
+</section>
+</main>
+
+<div id="nhac" role="alertdialog" aria-labelledby="nhac-tieu">
+  <h3 id="nhac-tieu">Đến giờ nghỉ mắt rồi chị ơi</h3>
+  <p class="nho">Chị đã nhìn màn hình một lúc. Nghỉ 20 giây cho mắt nhé.</p>
+  <div class="hang"><button class="chinh" id="nhac-nghi">Nghỉ ngay</button><button class="vien" id="nhac-sau">Để lát nữa</button></div>
+</div>
+
+<div id="nhac-dem" role="alertdialog" aria-labelledby="dem-tieu" class="nhac-hop">
+  <h3 id="dem-tieu">Đến giờ cất máy rồi chị ơi</h3>
+  <p class="nho" id="dem-loi"></p>
+  <div class="hang"><button class="chinh" id="dem-cat">Tôi cất máy đây</button></div>
+</div>
+
+<nav aria-label="Chuyển mục">
+  <button data-tab="diu" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2"/></svg>Dịu mắt</button>
+  <button data-tab="nao"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 0V4.5A2.5 2.5 0 0 0 9 4zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 0"/></svg>Luyện não</button>
+  <button data-tab="bo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8.5 15l2.5 2.5 4.5-5"/></svg>Bỏ lướt</button>
+  <button data-tab="nghi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/></svg>Nghỉ mắt</button>
+  <button data-tab="hd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Hướng dẫn</button>
+</nav>
+
+<script>
+(function () {
+'use strict'; // gói bằng hàm (không dùng khối { }) để Safari đời cũ trên iPhone chạy đúng
+/* =========================================================
+   App "Dịu mắt – Luyện não" — một file, chạy không cần mạng.
+   Mọi dữ liệu (cài đặt, kỷ lục) chỉ lưu TRÊN MÁY bằng localStorage,
+   không gửi đi đâu.
+   ========================================================= */
+const $ = s => document.querySelector(s);
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('dmln_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('dmln_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const ngauNhien = n => Math.floor(Math.random() * n);
+const tron = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = ngauNhien(i + 1); [b[i], b[j]] = [b[j], b[i]]; } return b; };
+
+/* ---------- CÀI ĐẶT DỊU MẮT ---------- */
+const st = Object.assign({ toi: 20, am: 35, chu: 100, nhac: 20, tieng: true }, LS.get('cai_dat', {}));
+function apDung() {
+  $('#lop-toi').style.opacity = st.toi / 100;
+  $('#lop-am').style.opacity = (st.am / 100) * 0.28; // phủ màu cam nhạt thường (không hòa màu) — tối đa 28%
+  document.documentElement.style.fontSize = st.chu + '%';
+  $('#r-toi').value = st.toi; $('#o-toi').textContent = st.toi + '%';
+  $('#r-am').value = st.am; $('#o-am').textContent = st.am + '%';
+  $('#r-chu').value = st.chu; $('#o-chu').textContent = st.chu + '%';
+  // quầng đèn: càng ấm càng cam, càng tối càng nhỏ
+  const g = Math.round(241 - st.am * 0.9), b = Math.round(214 - st.am * 1.6);
+  $('#tim-den').setAttribute('fill', `rgb(255,${g},${Math.max(b, 40)})`);
+  $('#quang').setAttribute('r', String(98 - st.toi * 0.6));
+  document.querySelectorAll('#chon-nhac button').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.p === st.nhac)));
+  const nt = $('#nut-tieng'); nt.textContent = 'Âm thanh: ' + (st.tieng ? 'bật' : 'tắt'); nt.setAttribute('aria-pressed', String(st.tieng));
+  LS.set('cai_dat', st);
+}
+$('#r-toi').addEventListener('input', e => { st.toi = +e.target.value; apDung(); });
+$('#r-am').addEventListener('input', e => { st.am = +e.target.value; apDung(); });
+$('#r-chu').addEventListener('input', e => { st.chu = +e.target.value; apDung(); });
+document.querySelectorAll('[data-mau]').forEach(b => b.addEventListener('click', () => {
+  const [t, a] = b.dataset.mau.split(',').map(Number); st.toi = t; st.am = a; apDung();
+}));
+document.querySelectorAll('#chon-nhac button').forEach(b => b.addEventListener('click', () => { st.nhac = +b.dataset.p; daNhin = 0; apDung(); }));
+$('#nut-tieng').addEventListener('click', () => { st.tieng = !st.tieng; apDung(); });
+$('#nut-toan').addEventListener('click', () => {
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else { const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); }
+  } catch (e) {}
+});
+
+/* ---------- ÂM THANH (tạo bằng máy, không dùng file ngoài) ---------- */
+let ac = null;
+function keu(f = 660, d = 0.12, loai = 'sine') {
+  if (!st.tieng) return;
+  try {
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = loai; o.frequency.value = f;
+    g.gain.setValueAtTime(0.07, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+  } catch (e) {}
+}
+const tiengDung = () => keu(880, 0.12), tiengSai = () => keu(200, 0.22, 'triangle'), tiengXong = () => { keu(660, .15); setTimeout(() => keu(990, .25), 150); };
+
+/* ---------- CHUYỂN MỤC ---------- */
+function moMuc(ten) {
+  document.querySelectorAll('.muc').forEach(m => m.classList.toggle('hien', m.id === 'muc-' + ten));
+  document.querySelectorAll('nav button').forEach(b => { if (b.dataset.tab === ten) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  if (ten !== 'nao') veDanhSach();
+  if (ten === 'bo') veBo();
+  if (ten !== 'nghi') dungNghi();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => moMuc(b.dataset.tab)));
+
+/* ---------- KHUNG TRÒ CHƠI CHUNG ---------- */
+let hen = [];
+const henGio = (fn, ms) => { const t = setTimeout(fn, ms); hen.push(t); return t; };
+const lap = (fn, ms) => { const t = setInterval(fn, ms); hen.push(t); return t; };
+const donHen = () => { hen.forEach(t => { clearTimeout(t); clearInterval(t); }); hen = []; };
+const datTG = s => { $('#tg').textContent = s; };
+const datDiem = s => { $('#diem').textContent = s; };
+const san = () => $('#san');
+let troHienTai = null, tuyChon = {};
+
+const HINH = { // biểu tượng trò chơi (SVG tự vẽ)
+  so: '<svg viewBox="0 0 52 52"><rect x="2" y="2" width="48" height="48" rx="14" fill="#3a2a17"/><text x="26" y="34" text-anchor="middle" font-size="20" font-weight="800" fill="#e3a24f">397</text></svg>',
+  nham: '<svg viewBox="0 0 52 52"><rect x="2" y="2" width="48" height="48" rx="14" fill="#2b3524"/><path d="M15 17h10M20 12v10M29 17h9M15 36l8-8M23 36l-8-8M29 30h9M29 37h9" stroke="#a9d39f" stroke-width="3" stroke-linecap="round"/></svg>',
+  mau: '<svg viewBox="0 0 52 52"><rect x="2" y="2" width="48" height="48" rx="14" fill="#33243a"/><circle cx="19" cy="20" r="7" fill="#ef6b5b"/><circle cx="33" cy="20" r="7" fill="#f2c94c"/><circle cx="19" cy="33" r="7" fill="#6fcf7a"/><circle cx="33" cy="33" r="7" fill="#b48cf0"/></svg>',
+  the: '<svg viewBox="0 0 52 52"><rect x="2" y="2" width="48" height="48" rx="14" fill="#3a2a17"/><rect x="11" y="12" width="13" height="18" rx="3" fill="#e3a24f"/><rect x="28" y="22" width="13" height="18" rx="3" fill="#6b5236"/></svg>',
+  bang: '<svg viewBox="0 0 52 52"><rect x="2" y="2" width="48" height="48" rx="14" fill="#23303a"/><g fill="#8fc4e8"><rect x="12" y="12" width="8" height="8" rx="2"/><rect x="22" y="12" width="8" height="8" rx="2"/><rect x="32" y="12" width="8" height="8" rx="2"/><rect x="12" y="22" width="8" height="8" rx="2"/><rect x="32" y="22" width="8" height="8" rx="2"/><rect x="12" y="32" width="8" height="8" rx="2"/><rect x="22" y="32" width="8" height="8" rx="2"/><rect x="32" y="32" width="8" height="8" rx="2"/></g><rect x="22" y="22" width="8" height="8" rx="2" fill="#e3a24f"/></svg>'
+};
+
+/* ===== DANH SÁCH TRÒ CHƠI =====
+   tot: 'cao' = điểm càng cao càng giỏi; 'thap' = càng thấp càng giỏi (giây, số lượt). */
+const TRO = [
+  { id: 'so', ten: 'Nhớ dãy số', tom: 'Nhớ dãy số rồi bấm lại. Dãy dài dần.', tot: 'cao', dv: 'chữ số',
+    hd: 'Các chữ số hiện lần lượt từng số. Hết dãy, chị bấm lại đúng thứ tự. Đúng thì dãy dài thêm 1 số. Sai 2 lần là kết thúc. Điểm = dãy dài nhất chị nhớ đúng.',
+    tuy: null, choi: choiSo },
+  { id: 'nham', ten: 'Tính nhẩm nhanh', tom: 'Cộng, trừ, nhân, chia trong đầu.', tot: 'cao', dv: 'câu đúng',
+    hd: 'Chọn đáp án đúng trong 4 đáp án. Có hai cách chơi: đua 60 giây, hoặc thong thả 20 câu không tính giờ. Điểm = số câu đúng.',
+    tuy: { ten: 'Cách chơi', ds: [['60', 'Đua 60 giây'], ['20cau', 'Thong thả 20 câu']] }, choi: choiNham },
+  { id: 'mau', ten: 'Màu hay chữ?', tom: 'Chọn màu của nét chữ, đừng đọc chữ.', tot: 'cao', dv: 'câu đúng',
+    hd: 'Màn hình hiện tên một màu nhưng tô bằng màu khác. Chị bấm vào MÀU CỦA NÉT CHỮ, không phải chữ viết gì. 20 câu. Điểm = số câu đúng.',
+    tuy: null, choi: choiMau },
+  { id: 'the', ten: 'Lật thẻ ghép cặp', tom: 'Nhớ vị trí, ghép các hình giống nhau.', tot: 'thap', dv: 'lượt lật',
+    hd: 'Mỗi lượt lật 2 thẻ. Hai hình giống nhau thì giữ lại, khác nhau thì úp xuống. Ghép hết các cặp với càng ít lượt càng giỏi.',
+    tuy: { ten: 'Số cặp', ds: [['6', '6 cặp (dễ)'], ['8', '8 cặp (khó)']] }, choi: choiThe },
+  { id: 'bang', ten: 'Bảng số tìm nhanh', tom: 'Chạm các số theo thứ tự 1, 2, 3…', tot: 'thap', dv: 'giây',
+    hd: 'Các số xếp lộn xộn trong bảng. Chị chạm lần lượt từ số nhỏ nhất đến lớn nhất, càng nhanh càng tốt. Mắt nhìn vào giữa bảng để thấy được nhiều ô.',
+    tuy: { ten: 'Cỡ bảng', ds: [['4', '4 × 4 (1–16)'], ['5', '5 × 5 (1–25)']] }, choi: choiBang }
+];
+
+const khoaKyLuc = t => 'kl_' + t.id + (t.tuy ? '_' + tuyChon[t.id] : '');
+function chuKyLuc(t, v) { return v == null ? 'Chưa có kỷ lục' : 'Kỷ lục: ' + v + ' ' + t.dv; }
+
+function veDanhSach() {
+  donHen(); troHienTai = null;
+  $('#khung-choi').hidden = true; $('#ds-nao').hidden = false;
+  $('#ds-tro').innerHTML = TRO.map(t => {
+    if (t.tuy && !tuyChon[t.id]) tuyChon[t.id] = LS.get('tuy_' + t.id, t.tuy.ds[0][0]);
+    const kl = LS.get(khoaKyLuc(t), null);
+    return `<button data-id="${t.id}">${HINH[t.id]}<div><b>${t.ten}</b><span>${t.tom}</span><br><i>${chuKyLuc(t, kl)}</i></div></button>`;
+  }).join('');
+  $('#ds-tro').querySelectorAll('button').forEach(b => b.addEventListener('click', () => moTro(b.dataset.id)));
+}
+function moTro(id) {
+  donHen();
+  const t = TRO.find(x => x.id === id); troHienTai = t;
+  $('#ds-nao').hidden = true; $('#khung-choi').hidden = false;
+  $('#ten-tro').textContent = t.ten; datTG('–'); datDiem('0');
+  const tuyHtml = t.tuy ? `<p class="nho" style="margin-top:14px">${t.tuy.ten}:</p><div class="chon" id="chon-tuy">${t.tuy.ds.map(([v, n]) => `<button data-v="${v}" aria-pressed="${tuyChon[t.id] === v}">${n}</button>`).join('')}</div>` : '';
+  san().innerHTML = `<div class="the"><h3>Cách chơi</h3><p>${t.hd}</p>${tuyHtml}<p class="nho" id="kl-mo">${chuKyLuc(t, LS.get(khoaKyLuc(t), null))}</p></div><div class="hang"><button class="chinh" id="nut-bd">Bắt đầu</button></div>`;
+  if (t.tuy) san().querySelectorAll('#chon-tuy button').forEach(b => b.addEventListener('click', () => {
+    tuyChon[t.id] = b.dataset.v; LS.set('tuy_' + t.id, b.dataset.v);
+    san().querySelectorAll('#chon-tuy button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    $('#kl-mo').textContent = chuKyLuc(t, LS.get(khoaKyLuc(t), null));
+  }));
+  $('#nut-bd').addEventListener('click', () => { keu(520, .08); t.choi(); });
+}
+function ketThuc(diem, dongPhu) {
+  donHen(); tiengXong();
+  const t = troHienTai, k = khoaKyLuc(t), cu = LS.get(k, null);
+  const moi = cu == null || (t.tot === 'cao' ? diem > cu : diem < cu);
+  const coKyLuc = moi && !(t.tot === 'cao' && diem === 0);
+  if (coKyLuc) LS.set(k, diem);
+  san().innerHTML = `<div class="ket"><p class="nho">Kết quả</p><div class="lon" id="kq-diem">${diem}</div><p>${t.dv}</p>
+    <p>${dongPhu || ''}</p><p class="duong">${coKyLuc ? 'Kỷ lục mới!' : chuKyLuc(t, cu)}</p>
+    <div class="hang"><button class="chinh" id="nut-lai">Chơi lại</button><button class="vien" id="nut-khac">Chọn trò khác</button></div></div>`;
+  $('#nut-lai').addEventListener('click', () => t.choi());
+  $('#nut-khac').addEventListener('click', veDanhSach);
+}
+$('#nut-ve').addEventListener('click', veDanhSach);
+
+/* ----- Trò 1: Nhớ dãy số ----- */
+function choiSo() {
+  donHen();
+  let dai = 3, mang = 2, diem = 0, day = [], nhap = [];
+  datTG('Còn 2 lượt'); datDiem(0);
+  const vong = () => {
+    day = Array.from({ length: dai }, () => ngauNhien(10)); nhap = [];
+    san().innerHTML = `<div class="so-to" id="so-hien"></div><p class="goi-y">Hãy nhớ dãy ${dai} chữ số…</p>`;
+    let i = 0;
+    const hien = () => {
+      if (i < day.length) {
+        $('#so-hien').textContent = day[i]; keu(500 + day[i] * 30, .07); i++;
+        henGio(() => { const e = $('#so-hien'); if (e) e.textContent = ''; henGio(hien, 220); }, 760);
+      } else henGio(banPhim, 250);
+    };
+    henGio(hien, 700);
+  };
+  const banPhim = () => {
+    const phim = [1, 2, 3, 4, 5, 6, 7, 8, 9, 'Xóa', 0, ''];
+    san().innerHTML = `<p class="goi-y">Bấm lại ${dai} chữ số theo đúng thứ tự</p><div class="o-nhap" id="o-nhap"></div>
+      <div class="phim">${phim.map(p => p === '' ? '<span></span>' : `<button data-k="${p}">${p}</button>`).join('')}</div><p class="phan-hoi" id="ph"></p>`;
+    san().querySelectorAll('.phim button').forEach(b => b.addEventListener('click', () => {
+      if (nhap.length >= dai) return;
+      if (b.dataset.k === 'Xóa') nhap.pop(); else { nhap.push(+b.dataset.k); keu(600, .04); }
+      $('#o-nhap').textContent = nhap.join('');
+      if (nhap.length === dai) kiem();
+    }));
+  };
+  const kiem = () => {
+    if (nhap.join('') === day.join('')) {
+      tiengDung(); diem = dai; datDiem(diem); $('#ph').textContent = 'Đúng rồi! Dãy tiếp theo dài hơn.'; $('#ph').style.color = 'var(--sage)';
+      dai++; henGio(vong, 1100);
+    } else {
+      tiengSai(); mang--; datTG('Còn ' + mang + ' lượt');
+      $('#ph').innerHTML = 'Chưa đúng. Dãy là: <b>' + day.join(' ') + '</b>'; $('#ph').style.color = 'var(--rose)';
+      if (mang <= 0) henGio(() => ketThuc(diem, diem ? `Chị nhớ đúng dãy dài nhất ${diem} chữ số.` : 'Chưa nhớ đúng dãy nào — thử lại nhé, sẽ quen dần.'), 1800);
+      else henGio(vong, 1900);
+    }
+  };
+  vong();
+}
+
+/* ----- Trò 2: Tính nhẩm nhanh ----- */
+function taoPhepTinh(muc) {
+  const loai = muc < 3 ? ngauNhien(2) : ngauNhien(4); // vài câu đầu chỉ cộng/trừ
+  let a, b, kq, kt;
+  if (loai === 0) { a = 2 + ngauNhien(30); b = 2 + ngauNhien(30); kq = a + b; kt = '+'; }
+  else if (loai === 1) { a = 10 + ngauNhien(40); b = 1 + ngauNhien(a - 1); kq = a - b; kt = '−'; }
+  else if (loai === 2) { a = 2 + ngauNhien(8); b = 2 + ngauNhien(8); kq = a * b; kt = '×'; }
+  else { b = 2 + ngauNhien(8); kq = 2 + ngauNhien(8); a = b * kq; kt = ':'; }
+  const dapAn = new Set([kq]);
+  while (dapAn.size < 4) { const x = kq + (ngauNhien(2) ? 1 : -1) * (1 + ngauNhien(10)); if (x >= 0) dapAn.add(x); }
+  return { de: `${a} ${kt} ${b}`, kq, chon: tron([...dapAn]) };
+}
+function choiNham() {
+  donHen();
+  const co20 = tuyChon.nham === '20cau';
+  let dung = 0, soCau = 0, conLai = 60, khoa = false;
+  datDiem(0); datTG(co20 ? '0/20' : '60 giây');
+  const cau = () => {
+    if (co20 && soCau >= 20) return ketThuc(dung, `Đúng ${dung}/20 câu.`);
+    const p = taoPhepTinh(soCau); khoa = false;
+    san().innerHTML = `<div class="cau" id="de">${p.de} = ?</div><div class="luoi4">${p.chon.map(x => `<button data-v="${x}">${x}</button>`).join('')}</div><p class="phan-hoi" id="ph"></p>`;
+    san().querySelectorAll('.luoi4 button').forEach(b => b.addEventListener('click', () => {
+      if (khoa) return; khoa = true; soCau++;
+      if (co20) datTG(soCau + '/20');
+      if (+b.dataset.v === p.kq) { dung++; datDiem(dung); tiengDung(); b.classList.add('dung-roi'); henGio(cau, 350); }
+      else {
+        tiengSai(); b.classList.add('sai-roi');
+        san().querySelector(`.luoi4 button[data-v="${p.kq}"]`).classList.add('dung-roi');
+        $('#ph').textContent = `${p.de} = ${p.kq}`; henGio(cau, 1100);
+      }
+    }));
+  };
+  if (!co20) lap(() => {
+    conLai--; datTG(conLai + ' giây');
+    if (conLai <= 0) ketThuc(dung, `Trong 60 giây chị làm ${soCau} câu, đúng ${dung} câu.`);
+  }, 1000);
+  cau();
+}
+
+/* ----- Trò 3: Màu hay chữ? ----- */
+const MAU = [['ĐỎ', '#ef6b5b'], ['VÀNG', '#f2c94c'], ['XANH LÁ', '#6fcf7a'], ['TÍM', '#b48cf0']];
+function choiMau() {
+  donHen();
+  let dung = 0, soCau = 0, khoa = false; const t0 = Date.now();
+  datDiem(0); datTG('0/20');
+  const cau = () => {
+    if (soCau >= 20) return ketThuc(dung, `Đúng ${dung}/20 câu trong ${Math.floor((Date.now() - t0) / 1000)} giây.`);
+    const chu = ngauNhien(4);
+    let mau = chu;
+    if (Math.random() < 0.75) while (mau === chu) mau = ngauNhien(4); // phần lớn câu là chữ và màu khác nhau
+    khoa = false;
+    san().innerHTML = `<p class="goi-y">Bấm vào <b>màu của nét chữ</b></p><div class="chu-mau" id="chu-mau" data-mau="${mau}" style="color:${MAU[mau][1]}">${MAU[chu][0]}</div>
+      <div class="luoi4">${MAU.map(([ten, ma], i) => `<button data-i="${i}" style="font-size:1.05rem"><span class="mau-o" style="background:${ma}"></span>${ten.charAt(0) + ten.slice(1).toLowerCase()}</button>`).join('')}</div><p class="phan-hoi" id="ph"></p>`;
+    san().querySelectorAll('.luoi4 button').forEach(b => b.addEventListener('click', () => {
+      if (khoa) return; khoa = true; soCau++; datTG(soCau + '/20');
+      if (+b.dataset.i === mau) { dung++; datDiem(dung); tiengDung(); b.classList.add('dung-roi'); henGio(cau, 300); }
+      else {
+        tiengSai(); b.classList.add('sai-roi');
+        $('#ph').textContent = 'Nét chữ màu ' + MAU[mau][0].toLowerCase() + ' — chị đọc theo chữ rồi.'; henGio(cau, 1100);
+      }
+    }));
+  };
+  cau();
+}
+
+/* ----- Trò 4: Lật thẻ ghép cặp ----- */
+const HINH_THE = [
+  '<circle cx="50" cy="50" r="34" fill="#ef6b5b"/>',
+  '<rect x="18" y="18" width="64" height="64" rx="8" fill="#f2c94c"/>',
+  '<path d="M50 14 88 82H12z" fill="#6fcf7a"/>',
+  '<path d="M50 10 90 50 50 90 10 50z" fill="#8fc4e8"/>',
+  '<path d="M50 8l12 28 30 3-23 19 7 30-26-16-26 16 7-30L8 39l30-3z" fill="#e3a24f"/>',
+  '<circle cx="50" cy="50" r="32" fill="none" stroke="#b48cf0" stroke-width="14"/>',
+  '<path d="M38 12h24v26h26v24H62v26H38V62H12V38h26z" fill="#f29bb8"/>',
+  '<path d="M64 12a38 38 0 1 0 22 58A30 30 0 0 1 64 12z" fill="#e9dcc6"/>'
+];
+function choiThe() {
+  donHen();
+  const cap = +(tuyChon.the || 6), cot = cap === 6 ? 3 : 4;
+  const bo = tron([...Array(cap).keys(), ...Array(cap).keys()]);
+  let mo = [], luot = 0, ghep = 0, khoa = false; const t0 = Date.now();
+  datDiem('0 lượt'); datTG('0 giây');
+  lap(() => datTG(Math.floor((Date.now() - t0) / 1000) + ' giây'), 1000);
+  san().innerHTML = `<div class="bai" style="grid-template-columns:repeat(${cot},minmax(0,1fr));max-width:${cot * 110}px">${bo.map((h, i) => `<button data-i="${i}" data-h="${h}" class="up" aria-label="Thẻ úp"></button>`).join('')}</div><p class="phan-hoi" id="ph"></p>`;
+  const the = [...san().querySelectorAll('.bai button')];
+  const lat = (b, ngua) => { b.innerHTML = ngua ? `<svg viewBox="0 0 100 100">${HINH_THE[b.dataset.h]}</svg>` : ''; b.className = ngua ? 'mo' : 'up'; b.setAttribute('aria-label', ngua ? 'Thẻ ngửa' : 'Thẻ úp'); };
+  the.forEach(b => b.addEventListener('click', () => {
+    if (khoa || b.className !== 'up') return;
+    lat(b, true); keu(560, .05); mo.push(b);
+    if (mo.length < 2) return;
+    luot++; datDiem(luot + ' lượt');
+    const [x, y] = mo; mo = [];
+    if (x.dataset.h === y.dataset.h) {
+      ghep++; tiengDung(); x.classList.add('xong'); y.classList.add('xong');
+      if (ghep === cap) henGio(() => ketThuc(luot, `Ghép xong ${cap} cặp trong ${Math.floor((Date.now() - t0) / 1000)} giây. Ít nhất có thể là ${cap} lượt.`), 500);
+    } else { khoa = true; henGio(() => { lat(x, false); lat(y, false); khoa = false; }, 800); }
+  }));
+}
+
+/* ----- Trò 5: Bảng số tìm nhanh ----- */
+function choiBang() {
+  donHen();
+  const n = +(tuyChon.bang || 4), tong = n * n;
+  let can = 1, loi = 0; const t0 = Date.now();
+  datDiem('Tìm số 1'); datTG('0 giây');
+  lap(() => datTG(Math.floor((Date.now() - t0) / 1000) + ' giây'), 1000);
+  san().innerHTML = `<div class="bang" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${tron(Array.from({ length: tong }, (_, i) => i + 1)).map(v => `<button data-v="${v}">${v}</button>`).join('')}</div><p class="phan-hoi" id="ph"></p>`;
+  san().querySelectorAll('.bang button').forEach(b => b.addEventListener('click', () => {
+    if (+b.dataset.v !== can) { if (!b.classList.contains('da')) { loi++; tiengSai(); b.classList.add('sai-roi'); setTimeout(() => b.classList.remove('sai-roi'), 300); } return; }
+    b.classList.add('da'); keu(500 + can * 12, .05); can++;
+    if (can > tong) {
+      const giay = Math.floor((Date.now() - t0) / 100) / 10; // lấy 1 chữ số thập phân, cắt bớt chứ không làm tròn lên
+      ketThuc(giay, `Tìm hết ${tong} số, chạm nhầm ${loi} lần.`);
+    } else datDiem('Tìm số ' + can);
+  }));
+}
+
+/* ---------- NGHỈ MẮT ---------- */
+let henNghi = [];
+const hn = (fn, ms) => { const t = setTimeout(fn, ms); henNghi.push(t); return t; };
+const ln = (fn, ms) => { const t = setInterval(fn, ms); henNghi.push(t); return t; };
+let khungHinh = 0;
+function dungNghi() {
+  henNghi.forEach(t => { clearTimeout(t); clearInterval(t); }); henNghi = [];
+  cancelAnimationFrame(khungHinh);
+  $('#san-nghi').innerHTML = '<p class="goi-y">Bấm một bài bên dưới để bắt đầu.</p>';
+}
+function demNguoc(giay, loi, xong) {
+  let c = giay;
+  const ve = () => { $('#san-nghi').innerHTML = `<div style="text-align:center;padding:16px"><div class="vong-tg">${c}</div><p>${loi}</p></div>`; };
+  ve();
+  ln(() => { c--; if (c <= 0) { dungNghi(); tiengXong(); $('#san-nghi').innerHTML = `<p class="goi-y" style="padding:16px">${xong}</p>`; } else ve(); }, 1000);
+}
+const BAI_NGHI = {
+  xa() { demNguoc(20, 'Rời mắt khỏi màn hình, nhìn ra thật xa — cửa sổ, cây xanh, góc phòng xa nhất.', 'Xong rồi. Mắt chị đã được nghỉ 20 giây.'); },
+  chop() {
+    let lan = 0;
+    $('#san-nghi').innerHTML = '<div style="text-align:center"><div class="tho" id="tho" style="margin:auto"></div><p id="loi-chop" style="margin-top:18px">Nhắm mắt thật nhẹ…</p><p class="nho" id="dem-chop">Lần 1/10</p></div>';
+    const nhip = () => {
+      lan++;
+      if (lan > 10) { dungNghi(); tiengXong(); $('#san-nghi').innerHTML = '<p class="goi-y" style="padding:16px">Xong 10 lần chớp chậm. Mắt được làm ẩm lại rồi.</p>'; return; }
+      $('#dem-chop').textContent = 'Lần ' + lan + '/10';
+      $('#loi-chop').textContent = 'Nhắm mắt thật nhẹ…'; $('#tho').style.transform = 'scale(.55)';
+      hn(() => { const l = $('#loi-chop'); if (l) { l.textContent = '…rồi mở ra, thả lỏng.'; $('#tho').style.transform = 'scale(1.15)'; } }, 2000);
+    };
+    nhip(); ln(nhip, 4000);
+  },
+  theo() {
+    $('#san-nghi').innerHTML = '<div id="cham"></div><p class="nho" id="loi-theo" style="position:absolute;bottom:8px;left:0;right:0;text-align:center">Giữ đầu yên, chỉ đưa mắt theo chấm sáng · <span id="con-theo">30</span> giây</p>';
+    const t0 = performance.now(), khung = $('#san-nghi');
+    const chay = now => {
+      const t = (now - t0) / 1000, con = Math.max(0, 30 - Math.floor(t));
+      const w = khung.clientWidth / 2 - 30, h = khung.clientHeight / 2 - 50;
+      const c = $('#cham'); if (!c) return;
+      // hình số 8 nằm ngang, đi chậm
+      const g = t * 0.55;
+      c.style.transform = `translate(${Math.sin(g) * w}px,${Math.sin(2 * g) * h * 0.8}px)`;
+      $('#con-theo').textContent = con;
+      if (t >= 30) { dungNghi(); tiengXong(); $('#san-nghi').innerHTML = '<p class="goi-y" style="padding:16px">Xong. Chị nhắm mắt nghỉ vài giây trước khi nhìn lại màn hình nhé.</p>'; return; }
+      khungHinh = requestAnimationFrame(chay);
+    };
+    khungHinh = requestAnimationFrame(chay);
+  },
+  ap() { demNguoc(30, 'Xoa hai lòng bàn tay cho ấm, rồi khum tay úp nhẹ lên hai mắt đang nhắm. Không ấn vào mắt. Thở chậm.', 'Xong. Bỏ tay ra từ từ, mở mắt chậm thôi chị nhé.'); }
+};
+document.querySelectorAll('#ds-nghi button').forEach(b => b.addEventListener('click', () => { dungNghi(); keu(520, .08); BAI_NGHI[b.dataset.b](); daNhin = 0; }));
+$('#nut-dung-nghi').addEventListener('click', dungNghi);
+
+/* ---------- NHẮC NGHỈ MẮT (chỉ đếm khi app đang hiện trên màn hình) ---------- */
+let daNhin = 0; // số giây đã nhìn app liên tục
+setInterval(() => {
+  if (document.hidden || !st.nhac) return;
+  daNhin += 5;
+  if (daNhin >= st.nhac * 60 && !$('#nhac').classList.contains('hien')) { $('#nhac').classList.add('hien'); keu(700, .2); }
+}, 5000);
+$('#nhac-nghi').addEventListener('click', () => { $('#nhac').classList.remove('hien'); daNhin = 0; moMuc('nghi'); BAI_NGHI.xa(); });
+$('#nhac-sau').addEventListener('click', () => { $('#nhac').classList.remove('hien'); daNhin = Math.max(0, st.nhac * 60 - 300); }); // nhắc lại sau 5 phút
+
+/* ---------- CAM KẾT BỎ LƯỚT VIDEO + LỊCH THEO DÕI 21 NGÀY ----------
+   Lưu trong localStorage khóa 'dmln_cam_ket':
+   { ten, phut, tu, den, lydo, thay, giu, bd:'YYYY-MM-DD' (ngày bắt đầu), ngay:{ '1':'giu'|'truot', ... }, vong }
+   Ngày tính theo GIỜ MÁY (không dùng giờ quốc tế), ngày 1 = ngày bắt đầu. */
+const SO_NGAY = 21;
+const pad = n => String(n).padStart(2, '0');
+const homNay = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+const chuoiNgay = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const docNgay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const cachNgay = (a, b) => Math.round((b - a) / 864e5); // số ngày giữa hai nửa đêm
+const ddmm = d => pad(d.getDate()) + '/' + pad(d.getMonth() + 1);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let ck = LS.get('cam_ket', null), dangSua = false;
+const luuCk = () => LS.set('cam_ket', ck);
+const ngayThu = () => Math.max(1, cachNgay(docNgay(ck.bd), homNay()) + 1); // hôm nay là ngày thứ mấy
+
+function thongKe() {
+  const n = ngayThu(), het = n > SO_NGAY;
+  let giu = 0, truot = 0;
+  for (let i = 1; i <= SO_NGAY; i++) { if (ck.ngay[i] === 'giu') giu++; else if (ck.ngay[i] === 'truot') truot++; }
+  // chuỗi ngày liền: tính lùi từ hôm nay (nếu hôm nay chưa đánh dấu thì từ hôm qua)
+  let i = Math.min(n, SO_NGAY), chuoi = 0;
+  if (!het && !ck.ngay[i]) i--;
+  while (i >= 1 && ck.ngay[i] === 'giu') { chuoi++; i--; }
+  return { n, het, giu, truot, chuoi };
+}
+
+function veBo() {
+  const coForm = !ck || dangSua;
+  $('#bo-chua').hidden = !coForm; $('#bo-co').hidden = coForm;
+  $('#ck-huy').hidden = !dangSua;
+  $('#ck-ky').textContent = dangSua ? 'Lưu cam kết' : 'Ký cam kết, bắt đầu 21 ngày';
+  if (coForm) {
+    if (ck) { $('#ck-ten').value = ck.ten; $('#ck-phut').value = ck.phut; $('#ck-tu').value = ck.tu; $('#ck-den').value = ck.den; $('#ck-lydo').value = ck.lydo; $('#ck-thay').value = ck.thay; $('#ck-giu').value = ck.giu; }
+    return;
+  }
+  const t = thongKe(), bd = docNgay(ck.bd);
+  const o = [];
+  for (let i = 1; i <= SO_NGAY; i++) {
+    const d = new Date(bd.getFullYear(), bd.getMonth(), bd.getDate() + i - 1);
+    const tt = ck.ngay[i] || '';
+    const nhan = tt === 'giu' ? 'giữ được' : tt === 'truot' ? 'chưa giữ' : 'chưa đánh dấu';
+    o.push(`<button data-ngay="${i}" class="${tt}${i === t.n ? ' nay' : ''}" ${i > t.n ? 'disabled' : ''} aria-label="Ngày ${i}, ${ddmm(d)}: ${nhan}">${i}<small>${ddmm(d)}</small></button>`);
+  }
+  const loiCuoi = t.giu >= 18 ? 'Chị đã làm chủ được thói quen rồi. Rất đáng tự hào!' : t.giu >= 11 ? 'Hơn một nửa số ngày giữ được — một khởi đầu tốt. Vòng sau sẽ dễ hơn.' : 'Chưa được nhiều ngày cũng không sao. Thử giảm mục tiêu xuống một chút rồi đi tiếp vòng mới nhé.';
+  $('#bo-co').innerHTML = `
+    <div class="ck-giay">
+      <h3>Bản cam kết của tôi</h3>
+      <p>Tôi${ck.ten ? ', <b>' + esc(ck.ten) + '</b>,' : ''} cam kết:</p>
+      <ul>
+        <li>Mỗi ngày lướt video ngắn <b>không quá ${ck.phut} phút</b>.</li>
+        <li>Cất điện thoại ban đêm <b>từ ${esc(ck.tu)} đến ${esc(ck.den)}</b>.</li>
+        ${ck.thay ? `<li>Khi thèm lướt, tôi sẽ: <b>${esc(ck.thay)}</b>.</li>` : ''}
+        ${ck.giu ? `<li>Người giữ mật mã khóa máy giúp tôi: <b>${esc(ck.giu)}</b>.</li>` : ''}
+      </ul>
+      ${ck.lydo ? `<p class="ly-do">Vì: “${esc(ck.lydo)}”</p>` : ''}
+      <p class="nho">Bắt đầu ngày ${ddmm(bd)}/${bd.getFullYear()} · Vòng ${ck.vong}</p>
+      <div class="hang"><button class="chinh" id="nut-them">Đang thèm lướt…</button><button class="vien" id="nut-sua">Sửa cam kết</button></div>
+    </div>
+    <div class="the" id="o-them" hidden>
+      <h3>Dừng lại 10 giây đã chị nhé</h3>
+      ${ck.lydo ? `<p>Chị đã viết: <span class="ly-do">“${esc(ck.lydo)}”</span></p>` : ''}
+      <p>Thay vì lướt, chị thử ${ck.thay ? '<b>' + esc(ck.thay) + '</b>, hoặc' : ''} một việc dưới đây:</p>
+      <div class="hang"><button data-di="nao">Chơi một trò luyện não</button><button data-di="nghi">Nghỉ mắt 20 giây</button></div>
+    </div>
+    <div class="the">
+      <h3>${t.het ? 'Đã xong 21 ngày!' : 'Ngày ' + t.n + ' / ' + SO_NGAY}</h3>
+      ${!t.het && !ck.ngay[t.n] ? `<p>Hôm nay chị có giữ đúng cam kết không?</p><div class="hang"><button class="chinh" data-hom="giu">Có, giữ được</button><button class="vien" data-hom="truot">Chưa giữ được</button></div>` : ''}
+      <div class="thong-ke"><div><b id="tk-giu">${t.giu}</b>ngày giữ được</div><div><b id="tk-truot">${t.truot}</b>ngày chưa giữ</div><div><b id="tk-chuoi">${t.chuoi}</b>ngày liền</div></div>
+      <div class="lich" id="lich">${o.join('')}</div>
+      <div class="chu-giai"><span><i style="background:#2f4a2c"></i>Giữ được</span><span><i style="background:#5a2a22"></i>Chưa giữ</span><span><i style="border:2px solid var(--amber)"></i>Hôm nay</span></div>
+      <p class="nho">Chạm vào một ngày đã qua để sửa: trống → giữ được → chưa giữ → trống.</p>
+      ${t.het ? `<p><b>Chị giữ được ${t.giu}/${SO_NGAY} ngày.</b> ${loiCuoi}</p><div class="hang"><button class="chinh" id="nut-vong">Bắt đầu 21 ngày tiếp theo</button></div>` : ''}
+    </div>
+    <div class="hang"><button class="vien" id="nut-xoa-ck">Xóa cam kết, làm lại từ đầu</button></div>`;
+  const b = $('#bo-co');
+  b.querySelectorAll('[data-hom]').forEach(x => x.addEventListener('click', () => {
+    ck.ngay[t.n] = x.dataset.hom; luuCk();
+    if (x.dataset.hom === 'giu') tiengXong(); else keu(440, .15);
+    veBo();
+  }));
+  b.querySelectorAll('#lich button:not(:disabled)').forEach(x => x.addEventListener('click', () => {
+    const i = x.dataset.ngay, cu = ck.ngay[i] || '';
+    const moi = cu === '' ? 'giu' : cu === 'giu' ? 'truot' : '';
+    if (moi) ck.ngay[i] = moi; else delete ck.ngay[i];
+    luuCk(); keu(560, .05); veBo();
+  }));
+  $('#nut-sua').addEventListener('click', () => { dangSua = true; veBo(); });
+  $('#nut-them').addEventListener('click', () => { const h = $('#o-them'); h.hidden = !h.hidden; if (!h.hidden) h.scrollIntoView({ block: 'nearest' }); });
+  b.querySelectorAll('[data-di]').forEach(x => x.addEventListener('click', () => {
+    if (x.dataset.di === 'nao') moMuc('nao'); else { moMuc('nghi'); BAI_NGHI.xa(); }
+  }));
+  const nv = $('#nut-vong');
+  if (nv) nv.addEventListener('click', () => { ck.bd = chuoiNgay(homNay()); ck.ngay = {}; ck.vong = (ck.vong || 1) + 1; luuCk(); veBo(); });
+  const nx = $('#nut-xoa-ck'); let henXoa = 0;
+  nx.addEventListener('click', () => {
+    if (nx.dataset.xn !== '1') { // bấm lần 1 chỉ hỏi lại, lần 2 mới xóa
+      nx.dataset.xn = '1'; nx.textContent = 'Bấm lần nữa để xóa hẳn (mất cả lịch theo dõi)'; nx.classList.add('sai-roi');
+      henXoa = setTimeout(() => { nx.dataset.xn = ''; nx.textContent = 'Xóa cam kết, làm lại từ đầu'; nx.classList.remove('sai-roi'); }, 4000);
+      return;
+    }
+    clearTimeout(henXoa); ck = null; try { localStorage.removeItem('dmln_cam_ket'); } catch (e) {}
+    $('#f-ck').reset(); dangSua = false; veBo();
+  });
+}
+$('#f-ck').addEventListener('submit', e => {
+  e.preventDefault();
+  const v = {
+    ten: $('#ck-ten').value.trim(),
+    phut: Math.max(0, Math.min(240, parseInt($('#ck-phut').value, 10) || 0)),
+    tu: $('#ck-tu').value || '22:00', den: $('#ck-den').value || '06:00',
+    lydo: $('#ck-lydo').value.trim(), thay: $('#ck-thay').value.trim(), giu: $('#ck-giu').value.trim()
+  };
+  if (ck && dangSua) Object.assign(ck, v);
+  else ck = Object.assign(v, { bd: chuoiNgay(homNay()), ngay: {}, vong: 1 });
+  dangSua = false; luuCk(); tiengXong(); veBo(); kiemDem(); window.scrollTo(0, 0);
+});
+$('#ck-huy').addEventListener('click', () => { dangSua = false; veBo(); });
+
+/* Nhắc cất máy ban đêm: khi app đang mở trong khung giờ đã cam kết */
+const phutCua = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+function trongGioDem(lucNay) {
+  if (!ck) return false;
+  const d = lucNay || new Date(), p = d.getHours() * 60 + d.getMinutes(), a = phutCua(ck.tu), b = phutCua(ck.den);
+  if (a === b) return false;
+  return a < b ? (p >= a && p < b) : (p >= a || p < b); // khung giờ qua nửa đêm, ví dụ 22:00 → 06:00
+}
+let daNhacDem = '';
+function kiemDem() {
+  if (!trongGioDem() || $('#nhac-dem').classList.contains('hien')) return;
+  const khoa = chuoiNgay(homNay()) + ck.tu;
+  if (daNhacDem === khoa) return;
+  daNhacDem = khoa;
+  $('#dem-loi').textContent = `Theo cam kết, chị cất điện thoại từ ${ck.tu} đến ${ck.den}.` + (ck.lydo ? ` Vì: “${ck.lydo}”` : '');
+  $('#nhac-dem').classList.add('hien'); keu(520, .3);
+}
+$('#dem-cat').addEventListener('click', () => $('#nhac-dem').classList.remove('hien'));
+setInterval(kiemDem, 30000);
+window.__thu = { trongGioDem, thongKe: () => ck && thongKe() }; // chỉ để chạy thử tự động
+
+apDung();
+veDanhSach();
+kiemDem();
+})();
+</script>
+</body>
+</html>
